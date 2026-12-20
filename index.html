@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Red spider lily bouquet</title>
+<meta name="claude:search" content="An animated ASCII art bouquet of red spider lilies (higanbana, Lycoris radiata), drawn in 3D from coloured text characters on a near-black ground, tied with a dark red bowtie lettered Haven in white. The flowers bloom on load and sway slowly. Drag to rotate, replay the bloom, or copy the bouquet as plain text. Code flowers, digital flower gift.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0305;--ink:#f7dcd6;--red:#ff3b36}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Shippori Mincho",Georgia,serif;display:flex;flex-direction:column;overflow:hidden}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.05;font-weight:500;margin:0;padding:20px 16px 0;text-align:center}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+canvas:active{cursor:grabbing}
+footer{display:flex;gap:12px;justify-content:center;padding:8px 16px 18px}
+button{font:inherit;color:var(--ink);background:#3a0910;border:0;border-radius:4px;min-height:44px;padding:0 20px;cursor:pointer}
+button:hover{background:#5c0f19}
+button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+</style></head><body>
+<h1>Red spider lilies</h1>
+<div id="stage"><canvas id="c" role="img" aria-label="A bouquet of red spider lilies made of text characters, tied with a dark red bowtie that says Haven in white. Drag to turn it."></canvas></div>
+<footer><button id="again">Bloom again</button><button id="copy">Copy as text</button></footer>
+<script>
+{
+const HEADS=7, FLOWERS=6;          // blooms in the bouquet, florets per bloom
+const PETAL=0,FIL=1,ANTHER=2,STEM=3,RIBBON=4;
+const RAMP=':;=+*xo%#&@', LINES='-/|\\', LV=14;
+// dark -> mid -> light for each material
+const COL=[['#4a0010','#f0182c','#ff7a62'],['#5a0715','#f0303a','#ff9a86'],['#8a5a20','#f2b04a','#ffe9b0'],['#0c2a14','#3f8a3c','#a8d977'],['#2e0007','#7a0a1a','#b8283a']];
+const GLYPHS=RAMP+LINES;
+
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const basis=d=>{const u=norm(cross(Math.abs(d[1])>.9?[1,0,0]:[0,1,0],d));return[u,cross(d,u)]};
+
+// each point: open xyz, closed-bud xyz, normal xyz, material, head, order along its part, tone
+const P=[];
+const pt=(o,b,n,m,h,t,tone)=>P.push(...o,...b,...n,m,h,t,tone);
+const STRIDE=13, TIE=[0,-3.3,0];
+
+function petalPath(C,D,R,len,from,to,n){ // petal bends from the floret's axis back past it
+  const pts=[];let p=C;
+  for(let i=0;i<=n;i++){const t=i/n,a=from+(to-from)*Math.pow(t,.8);
+    const d=add(D.map(x=>x*Math.cos(a)),R,Math.sin(a));pts.push([p,d]);p=add(p,d,len/n)}
+  return pts}
+
+for(let h=0;h<HEADS;h++){
+  const a=h/(HEADS-1)*Math.PI*2+.3, mid=h===HEADS-1;
+  const H=mid?[0,1.75,0]:[Math.cos(a)*2.35,-.5+(h%2)*.5-Math.sin(a)*.45,Math.sin(a)*1.9];
+  const ctl=[H[0]*.35,-1.5,H[2]*.35], A=norm(add(H,ctl,-1));
+  // stalk, then its tail below the ribbon
+  for(let i=0;i<=150;i++){const t=i/150,q=1-t;
+    const c=[0,1,2].map(k=>q*q*TIE[k]+2*q*t*ctl[k]+t*t*H[k]);
+    for(let s=0;s<6;s++){const an=s/6*6.283,n=[Math.cos(an),0,Math.sin(an)],p=add(c,n,.055);pt(p,p,n,STEM,h,t,.1)}}
+  const td=norm([-H[0]*.22+.05,-1.5,-H[2]*.22]);
+  for(let i=0;i<=40;i++)for(let s=0;s<6;s++){const an=s/6*6.283,n=[Math.cos(an),0,Math.sin(an)],p=add(add(TIE,td,i/40*(1.45+(h%3)*.14)),n,.06);pt(p,p,n,STEM,h,0,0)}
+
+  const [U,V]=basis(A);
+  for(let f=0;f<FLOWERS;f++){
+    const fa=f/FLOWERS*6.283+h*.7, tilt=1.18+(rnd()-.5)*.25;
+    const side=add(U.map(x=>x*Math.cos(fa)),V,Math.sin(fa));
+    const D=norm(add(A.map(x=>x*Math.cos(tilt)),side,Math.sin(tilt)));
+    const Dbud=norm(add(A,side,.35)), C=add(H,D,.34), Cb=add(H,Dbud,.3);
+    for(let i=0;i<=8;i++){const k=i/8;pt(add(H,D,.34*k),add(H,Dbud,.3*k),D,STEM,h,1,.15)}
+    const [u,v]=basis(D),[ub,vb]=basis(Dbud);
+    for(let k=0;k<6;k++){
+      const pa=k/6*6.283+rnd()*.2, R=add(u.map(x=>x*Math.cos(pa)),v,Math.sin(pa)), Rb=add(ub.map(x=>x*Math.cos(pa)),vb,Math.sin(pa));
+      const len=1.3+rnd()*.2,N=60,W=cross(D,R),Wb=cross(Dbud,Rb);
+      const o=petalPath(C,D,R,len,.35,2.75+rnd()*.5,N), b=petalPath(Cb,Dbud,Rb,.62,.12,-.12,N), ph=rnd()*6;
+      for(let i=0;i<=N;i++){const t=i/N,w=.105*Math.pow(Math.sin(Math.PI*(.06+.92*t)),.6);
+        for(let s=-3;s<=3;s++){const e=s/3,n=cross(W,o[i][1]);
+          const ruffle=Math.sin(t*34+ph+e*1.5)*.035*Math.abs(e);
+          pt(add(add(o[i][0],W,w*e),n,ruffle),add(b[i][0],Wb,w*.5*e),norm(add(n,W,e*.5+Math.sin(t*34+ph)*.35*e)),PETAL,h,t,.16-.42*e*e+t*.12)}}
+    }
+    for(let k=0;k<5;k++){ // six stamens and a pistil, sweeping out and up
+      const pa=k/5*6.283+.3, R=add(u.map(x=>x*Math.cos(pa)),v,Math.sin(pa)), len=(k===4?1.65:1.45)+rnd()*.2, N=64;
+      let p=C, d=D;
+      for(let i=0;i<=N;i++){const t=i/N;
+        d=norm(add(add(D,R,.34*(1-t*.6)),A,1.5*t*t));
+        pt(p,add(Cb,Dbud,.5*t),d,FIL,h,t,.0+t*.18);p=add(p,d,len/N)}
+      const tip=add(Cb,Dbud,.5);
+      if(k<4)for(let i=-2;i<=2;i++)pt(add(p,W2(d),i*.022),tip,[0,0,1],ANTHER,h,1,.5);
+    }
+  }
+}
+function W2(d){return norm(cross(d,[.3,.2,1]))}
+// ribbon: band, two loops, two tails
+for(let y=0;y<=12;y++)for(let i=0;i<90;i++){const an=i/90*6.283,n=[Math.cos(an),0,Math.sin(an)],p=[n[0]*.36,TIE[1]-.2+y/12*.4,n[2]*.36];pt(p,p,n,RIBBON,0,0,Math.sin(y*1.6)*.1)}
+for(const sd of[-1,1]){
+  for(let i=0;i<=90;i++)for(let j=-24;j<=24;j++){const t=i/90,e=j/24,hh=.2+.34*Math.pow(t,.75);
+    const p=[sd*(.1+t*1.35+.05*e*e*t),TIE[1]+e*hh,.5+.12*Math.sin(t*3.1)*(1-e*e)];
+    pt(p,p,norm([sd*(t-.5)*.9,e*.7,1]),RIBBON,0,0,Math.sin(e*7+sd)*.1*(1-t)+(Math.abs(e)>.9?.22:0)-(t<.14?.2:0))}
+  for(let i=0;i<=60;i++)for(let s=-4;s<=4;s++){const t=i/60,p=[sd*(.06+t*.62+Math.sin(t*5)*.07)+s*.03,TIE[1]-t*1.35,.44+Math.sin(t*6)*.08];pt(p,p,norm([Math.cos(t*6)*.6,.2,1]),RIBBON,0,0,0)}
+}
+for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){const x=i/14,y=j/14,p=[x*.24,TIE[1]+y*.3,.68-.1*x*x];pt(p,p,norm([x,y*.5,1]),RIBBON,0,0,.12)}
+const NAME='Haven', nameAt=[]; // written across the bowtie
+const D=new Float32Array(P), N=D.length/STRIDE;
+
+const cv=document.getElementById('c'),g=cv.getContext('2d'),stage=document.getElementById('stage');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+let cw,ch,cols,rows,scale,dpr,atlas,aw,ah,Z,G,L,M;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function size(){
+  const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
+  dpr=Math.min(devicePixelRatio||1,2);
+  scale=Math.min(r.height/8.4,r.width/8.9);
+  ch=Math.max(5,Math.min(8,scale*.07));
+  ah=Math.round(ch*dpr);aw=Math.max(2,Math.round(ch*.6*dpr));ch=ah/dpr;cw=aw/dpr;
+  cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+  cols=Math.floor(r.width/cw);rows=Math.floor(r.height/ch);
+  Z=new Float32Array(cols*rows);G=new Uint8Array(cols*rows);L=new Float32Array(cols*rows);M=new Int8Array(cols*rows);
+  atlas=document.createElement('canvas');atlas.width=aw*GLYPHS.length;atlas.height=ah*LV*COL.length;
+  const x=atlas.getContext('2d');x.font=`bold ${ah*1.08}px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace`;x.textAlign='center';x.textBaseline='middle';
+  COL.forEach((c,m)=>{const[a,b,d]=c.map(hex);for(let l=0;l<LV;l++){const t=l/(LV-1)*2,[p,q,k]=t<1?[a,b,t]:[b,d,t-1];
+    x.fillStyle=`rgb(${p.map((v,i)=>Math.round(v+(q[i]-v)*k))})`;
+    for(let i=0;i<GLYPHS.length;i++){x.globalAlpha=m===1||m===2?0:.38;x.fillRect(i*aw,(m*LV+l)*ah,aw,ah);x.globalAlpha=1;x.save();x.beginPath();x.rect(i*aw,(m*LV+l)*ah,aw,ah);x.clip();x.fillText(GLYPHS[i],(i+.5)*aw,(m*LV+l+.5)*ah);x.restore()}}});
+}
+
+let replay=false,yaw=0,turn=0,swing=0,drag=null,t0=performance.now(),last=t0;
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const LX=-.45,LY=.68,LZ=.58;
+function draw(now){
+  if(!cols)return;
+  const T=still.matches&&!replay?99:(now-t0)/1000, time=still.matches?0:now/1000;
+  Z.fill(-1e9);M.fill(-1);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),tc=Math.cos(.2),ts=Math.sin(.2);
+  const grow=[],open=[],sx=[],sz=[];
+  for(let h=0;h<HEADS;h++){const o=h===HEADS-1?0:.25+h*.22;grow[h]=ease((T-o*.5)/1.6);open[h]=ease((T-1.3-o)/2.6);
+    sx[h]=Math.sin(time*.8+h*1.3)*.055;sz[h]=Math.cos(time*.63+h*2.1)*.05}
+  const ox=cols/2,oy=rows*.5,kx=scale/cw,ky=scale/ch;
+  for(let i=0,j=0;i<N;i++,j+=STRIDE){
+    const m=D[j+9],h=D[j+10],t=D[j+11];
+    let b=1;
+    if(m===STEM){if(t>grow[h])continue;b=open[h]}
+    else if(m!==RIBBON){if(grow[h]<.97)continue;b=open[h];if(m!==PETAL){b=ease(b*1.5-.5);if(b<=.01)continue}}
+    let x=D[j+3]+(D[j]-D[j+3])*b,y=D[j+4]+(D[j+1]-D[j+4])*b,z=D[j+5]+(D[j+2]-D[j+5])*b;
+    const lift=Math.max(0,(y+3.3)/5);x+=sx[h]*lift*lift;z+=sz[h]*lift*lift;
+    const X=x*cy+z*sy,z1=z*cy-x*sy,yy=y+.7,Y=yy*tc-z1*ts,Zz=yy*ts+z1*tc;
+    const per=15/(15-Zz),c=Math.floor(ox+X*per*kx),r=Math.floor(oy-Y*per*ky);
+    if(c<0||r<0||c>=cols||r>=rows)continue;
+    const q=r*cols+c;if(Zz<=Z[q])continue;
+    const nx=D[j+6],ny=D[j+7],nz=D[j+8],NX=nx*cy+nz*sy,nz1=nz*cy-nx*sy,NY=ny*tc-nz1*ts,NZ=ny*ts+nz1*tc;
+    let l;
+    if(m===FIL){l=.48;const an=Math.atan2(NY,NX);G[q]=RAMP.length+((Math.round(an/(Math.PI/4))%4)+4)%4}
+    else{const d=NX*LX+NY*LY+NZ*LZ;l=.1+.6*(m===PETAL?Math.abs(d):Math.max(0,d));G[q]=255}
+    Z[q]=Zz;M[q]=m;L[q]=l+D[j+12]+Math.max(-.3,Math.min(.06,(Zz-.8)*.1));
+  }
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const q=r*cols+c,m=M[q];if(m<0)continue;
+    let l=L[q];const z=Z[q]+.12; // darken what sits just behind something nearer
+    if((c&&Z[q-1]>z)||(c<cols-1&&Z[q+1]>z)||(r&&Z[q-cols]>z)||(r<rows-1&&Z[q+cols]>z))l-=.24;
+    l=Math.max(0,Math.min(.999,l));
+    if(G[q]===255)G[q]=Math.min(RAMP.length-1,Math.floor((.2+l*.85)*RAMP.length));
+    g.drawImage(atlas,G[q]*aw,(m*LV+Math.floor(l*LV))*ah,aw,ah,c*aw,r*ah,aw,ah);
+  }
+  nameAt.length=0;if(cy<.15)return; // the bow faces away
+  const spot=(x,y)=>{const z=.72,X=x*cy+z*sy,z1=z*cy-x*sy,yy=y+.7,Y=yy*tc-z1*ts,per=15/(15-yy*ts-z1*tc);return[(ox*cw+X*per*scale)*dpr,(oy*ch-Y*per*scale)*dpr]};
+  g.font=`700 ${scale*.66*dpr}px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+  for(let i=0;i<NAME.length;i++){const x=(i-(NAME.length-1)/2)*.5,p=spot(x,TIE[1]),q=spot(x+.1,TIE[1]),w=scale*dpr*.1;
+    g.setTransform((q[0]-p[0])/w,(q[1]-p[1])/w,0,1,p[0],p[1]);g.fillText(NAME[i],0,0);nameAt.push([Math.round(p[0]/aw),Math.round(p[1]/ah),NAME[i]])}
+  g.setTransform(1,0,0,1,0,0);
+}
+function loop(now){const dt=Math.min(.1,(now-last)/1000);
+  if(now-last>30){last=now;const calm=still.matches;
+    if(replay&&now-t0>7000)replay=false;
+    if(drag===null&&!calm)swing+=dt;
+    const y=turn+(calm?0:Math.sin(swing*.35)*.6);
+    if(!calm||replay||y!==yaw||!settled){yaw=y;draw(now);settled=!replay}}
+  requestAnimationFrame(loop)}
+let settled=false;
+const ro=new ResizeObserver(()=>{size();draw(performance.now())});ro.observe(stage);
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag===null)return;turn+=(e.clientX-drag)*.008;drag=e.clientX});
+for(const k of['pointerup','pointercancel'])cv.addEventListener(k,()=>drag=null);
+document.getElementById('again').onclick=()=>{t0=performance.now();replay=true;settled=false};
+const cb=document.getElementById('copy');
+cb.onclick=async()=>{
+  const out=[],nm=new Map(nameAt.map(([c,r,l])=>[r*cols+c,l]));for(let r=0;r<rows;r++){let s='';for(let c=0;c<cols;c++){const q=r*cols+c;s+=nm.has(q)?nm.get(q):M[q]<0?' ':GLYPHS[G[q]]}out.push(s.trimEnd())}
+  while(out.length&&!out[0])out.shift();while(out.length&&!out.at(-1))out.pop();
+  const ind=Math.min(...out.filter(Boolean).map(s=>s.search(/\S/)));
+  try{await navigator.clipboard.writeText(out.map(s=>s.slice(ind)).join('\n'));cb.textContent='Copied'}catch{cb.textContent='Copy was blocked'}
+  setTimeout(()=>cb.textContent='Copy as text',1800)};
+requestAnimationFrame(loop);
+}
+</script></body></html>
